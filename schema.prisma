@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  PARENT
+  TEACHER
+  ADMIN
+}
+
+enum LessonFormat {
+  OFFLINE
+  ONLINE
+}
+
+enum HomeworkStatus {
+  PENDING
+  COMPLETED
+  CHECKED
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  student      Student?
+  parent       Parent?
+  teacher      Teacher?
+}
+
+model Student {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId    Int?
+  parent      Parent?  @relation(fields: [parentId], references: [id], onDelete: SetNull)
+  groupId     Int?
+  group       Group?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  progress    Int      @default(0)
+  homeworkSubmissions HomeworkSubmission[]
+  testResults         TestResult[]
+}
+
+model Parent {
+  id       Int       @id @default(autoincrement())
+  userId   Int       @unique
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  students Student[]
+}
+
+model Teacher {
+  id       Int       @id @default(autoincrement())
+  userId   Int       @unique
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject  String?
+  groups   Group[]
+  lessons  Lesson[]
+  homework Homework[]
+  tests    Test[]
+}
+
+model Group {
+  id        Int       @id @default(autoincrement())
+  name      String
+  subject   String
+  teacherId Int?
+  teacher   Teacher?  @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  students Student[]
+  lessons  Lesson[]
+  homework Homework[]
+  tests     Test[]
+}
+
+model Lesson {
+  id        Int          @id @default(autoincrement())
+  groupId   Int
+  group     Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacherId Int
+  teacher   Teacher      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject   String
+  date      DateTime
+  duration  Int          @default(60)
+  format    LessonFormat @default(OFFLINE)
+  room      String?
+}
+
+model Homework {
+  id          Int       @id @default(autoincrement())
+  groupId     Int
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacherId   Int       @id
+  title       String
+  description String?
+  dueDate     DateTime
+  submissions HomeworkSubmission[]
+}
+
+model HomeworkSubmission {
+  id          Int            @id @default(autoincrement())
+  homeworkId  Int
+  homework    Homework       @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   Int
+  student     Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status      HomeworkStatus @default(PENDING)
+  submittedAt DateTime?
+  @@unique([homeworkId, studentId])
+}
+
+model Test {
+  id        Int       @id @default(autoincrement())
+  groupId   Int
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacherId Int
+  teacher   Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  title     String
+  topic     String?
+  questions Int       @default(0)
+  maxScore  Int
+  date      DateTime  @default(now())
+  results   TestResult[]
+}
+
+model TestResult {
+  id         Int      @id @default(autoincrement())
+  testId     Int
+  test       Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  studentId  Int
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  score      Int
+  maxScore   Int
+  percentage Int
+  date       DateTime @default(now())
+  @@unique([testId, studentId])
+}
